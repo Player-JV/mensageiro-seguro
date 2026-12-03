@@ -1,0 +1,42 @@
+[ ca ]
+default_ca = CA_default
+
+[ CA_default ]
+dir               = /dados_ac/raiz
+certs             = $dir/certs
+crl_dir           = $dir/crl
+new_certs_dir     = $dir/newcerts
+database          = $dir/index.txt
+serial            = $dir/serial
+crlnumber         = $dir/crlnumber
+private_key       = $dir/private/raiz.key
+certificate       = $dir/raiz.pem
+default_md        = sha384
+preserve          = no
+policy            = policy_loose
+unique_subject    = no
+default_crl_days  = 3650
+
+[ policy_loose ]
+commonName        = supplied
+
+[ req ]
+default_md          = sha384
+prompt              = no
+distinguished_name  = req_distinguished_name
+x509_extensions     = v3_ca
+
+[ req_distinguished_name ]
+CN = AC Raiz Mensageiro
+
+[ v3_ca ]
+subjectKeyIdentifier   = hash
+authorityKeyIdentifier = keyid:always,issuer
+basicConstraints       = critical, CA:TRUE
+keyUsage               = critical, keyCertSign, cRLSign
+
+[ v3_intermediate_ca ]
+subjectKeyIdentifier   = hash
+authorityKeyIdentifier = keyid:always,issuer
+basicConstraints       = critical, CA:TRUE, pathlen:0
+keyUsage               = critical, keyCertSign, cRLSign

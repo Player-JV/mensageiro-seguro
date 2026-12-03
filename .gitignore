@@ -1,0 +1,8 @@
+.env
+*.pem
+*.key
+*.csr
+*.crl
+*.enc
+__pycache__/
+.pytest_cache/

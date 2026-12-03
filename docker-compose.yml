@@ -1,0 +1,89 @@
+services:
+  ac:
+    build: ./ac
+    env_file:
+      - .env
+    volumes:
+      - dados_ac:/dados_ac
+      - dados_proxy:/dados_proxy
+      - certs_publicos:/certs_publicos
+      - troca_csr:/troca_csr
+    networks:
+      - mensageiro
+
+  servidor:
+    build: ./servidor
+    expose:
+      - "8000"
+    volumes:
+      - dados_servidor:/dados
+    networks:
+      - mensageiro
+
+  proxy:
+    image: nginx:1.27-alpine
+    ports:
+      - "8443:8443"
+    command: >
+      sh -c '
+      if [ ! -f /etc/nginx/certs/servidor_cadeia.pem ] || [ ! -f /certs_publicos/cadeia_ac.pem ]; then
+        apk add --no-cache openssl >/dev/null 2>&1 || true;
+        mkdir -p /etc/nginx/certs /certs_publicos /tmp/ca_init;
+        touch /tmp/ca_init/index.txt;
+        echo 01 > /tmp/ca_init/crlnumber;
+        printf "[ca]\ndefault_ca=d\n[d]\ndatabase=/tmp/ca_init/index.txt\ncrlnumber=/tmp/ca_init/crlnumber\ndefault_md=sha256\n" > /tmp/ca_init/c.cnf;
+        openssl req -x509 -newkey rsa:2048 -nodes -days 1 -keyout /etc/nginx/certs/servidor.key -out /etc/nginx/certs/servidor_cadeia.pem -subj "/CN=mensageiro.lab" >/dev/null 2>&1;
+        cp /etc/nginx/certs/servidor_cadeia.pem /certs_publicos/cadeia_ac.pem;
+        openssl ca -config /tmp/ca_init/c.cnf -gencrl -keyfile /etc/nginx/certs/servidor.key -cert /etc/nginx/certs/servidor_cadeia.pem -crldays 1 -out /certs_publicos/lcr.pem >/dev/null 2>&1;
+      fi;
+      nginx -g "daemon off;" &
+      PID=$$!;
+      ESTADO_ANT="";
+      while kill -0 $$PID 2>/dev/null; do
+        ESTADO_ATUAL=$$(sha256sum /etc/nginx/certs/servidor_cadeia.pem /certs_publicos/lcr.pem 2>/dev/null | sha256sum | awk "{print \$$1}");
+        if [ -n "$$ESTADO_ANT" ] && [ "$$ESTADO_ATUAL" != "$$ESTADO_ANT" ]; then
+          nginx -s reload >/dev/null 2>&1 || true;
+        fi;
+        ESTADO_ANT="$$ESTADO_ATUAL";
+        sleep 0.5;
+      done
+      '
+    volumes:
+      - ./proxy/nginx.conf:/etc/nginx/nginx.conf:ro
+      - dados_proxy:/etc/nginx/certs
+      - certs_publicos:/certs_publicos
+    depends_on:
+      - servidor
+    networks:
+      mensageiro:
+        aliases:
+          - mensageiro.lab
+
+  cliente:
+    build: ./cliente
+    command: sleep infinity
+    volumes:
+      - dados_alice:/dados/alice
+      - dados_bruno:/dados/bruno
+      - dados_eva:/dados/eva
+      - dados_servidor:/dados_servidor
+      - certs_publicos:/certs_publicos:ro
+      - troca_csr:/troca_csr
+    depends_on:
+      - proxy
+    networks:
+      - mensageiro
+
+volumes:
+  dados_ac:
+  dados_servidor:
+  dados_proxy:
+  certs_publicos:
+  troca_csr:
+  dados_alice:
+  dados_bruno:
+  dados_eva:
+
+networks:
+  mensageiro:
+    driver: bridge

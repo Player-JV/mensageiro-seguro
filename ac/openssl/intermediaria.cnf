@@ -1,0 +1,30 @@
+[ ca ]
+default_ca = CA_default
+
+[ CA_default ]
+dir               = /dados_ac/inter
+certs             = $dir/certs
+crl_dir           = $dir/crl
+new_certs_dir     = $dir/newcerts
+database          = $dir/index.txt
+serial            = $dir/serial
+crlnumber         = $dir/crlnumber
+private_key       = $dir/private/intermediaria.key
+certificate       = $dir/intermediaria.pem
+default_md        = sha256
+preserve          = no
+policy            = policy_loose
+unique_subject    = no
+copy_extensions   = none
+default_crl_days  = 30
+
+[ policy_loose ]
+commonName        = supplied
+
+[ req ]
+default_md          = sha256
+prompt              = no
+distinguished_name  = req_distinguished_name
+
+[ req_distinguished_name ]
+CN = AC Intermediaria Mensageiro
